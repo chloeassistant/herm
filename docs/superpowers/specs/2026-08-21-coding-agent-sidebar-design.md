@@ -266,7 +266,8 @@ Inclui:
 - contagem por estado;
 - estado mais urgente;
 - total de tarefas;
-- hash estável do snapshot.
+- hash estável do snapshot;
+- métricas agregadas de uso e cache do Run.
 
 O nome usa o nome da primeira tarefa e acrescenta ` +N` para tarefas adicionais. Sem nome, usa objetivo curto. Sem ambos, usa `run <handle-curto>`.
 
@@ -283,7 +284,33 @@ Recebe `--handle <run>` e retorna os metadados do Run e as tarefas internas:
 - worktree do placement;
 - pergunta pendente resumida;
 - erro resumido;
+- métricas normalizadas de uso e cache;
 - hash estável do snapshot.
+
+### Métricas de cache
+
+O Coding Agent normaliza as métricas numéricas antes da sanitização do payload, para que nomes legítimos como `input_tokens` não sejam confundidos com segredos. A fonte canônica por harness é:
+
+- OMP: eventos `omp_turn_end`; não somar `omp_message_end`, que repete a mesma usage;
+- Claude: eventos `claude_assistant`; projetar `input_tokens`, `output_tokens`, `cache_read_input_tokens` e `cache_creation_input_tokens` para campos internos seguros antes de sanitizar.
+
+Cada tarefa retorna:
+
+- `input_tokens`;
+- `output_tokens`;
+- `cache_read_tokens`;
+- `cache_write_tokens`;
+- `cache_hit_rate` ou `null` quando não houver denominador válido.
+
+A fórmula é:
+
+```text
+cache_hit_rate = cache_read_tokens / (input_tokens + cache_read_tokens)
+```
+
+`cache_write_tokens` não entra no denominador. O Run agrega os contadores das tarefas e calcula a taxa sobre os totais; não faz média simples das porcentagens.
+
+A sessão Hermes atual usa os campos já persistidos em `state.db`: `input_tokens`, `cache_read_tokens` e `cache_write_tokens`, com a mesma fórmula. O Herm mostra `—` quando a taxa for `null`.
 
 ## Agregação de estados
 
@@ -362,7 +389,10 @@ Regras:
 - todos os ativos e três terminais recentes;
 - `scrollbox` próprio;
 - context gauge fixo no rodapé;
-- clique abre modal central.
+- clique abre modal central;
+- a segunda linha acrescenta ` · cache 95,3%` quando a taxa estiver disponível.
+
+A identidade fixa da sidebar também mostra uma linha `Cache` logo depois de `Model`. Essa linha representa a sessão Hermes atual, não o Run selecionado. O Herm calcula a taxa com os contadores da sessão ativa em `state.db` e mostra `—` sem denominador válido.
 
 ## Modal central read-only
 
@@ -376,7 +406,10 @@ Conteúdo:
 - contagens por estado;
 - tarefas internas;
 - nome, objetivo, estado, harness, modelo, esforço, atividade e worktree;
-- pergunta pendente ou erro destacado.
+- pergunta pendente ou erro destacado;
+- cache hit rate por tarefa;
+- tokens de cache lidos e escritos por tarefa;
+- cache hit rate agregado do Run.
 
 O modal atualiza a cada quatro segundos, fecha com `Esc` e não possui controles na v1. Run removido mostra `Run indisponível` sem fechar o Herm.
 
@@ -421,7 +454,11 @@ O modal atualiza a cada quatro segundos, fecha com `Esc` e não possui controles
 - falha vira `failed`, não `unknown`;
 - processo incompleto é encerrado;
 - receipts permanecem;
-- E2E OMP e Claude com prompt curto e leitura real.
+- E2E OMP e Claude com prompt curto e leitura real;
+- projeção numérica das métricas Claude antes da sanitização;
+- `omp_turn_end` é a única fonte OMP contabilizada;
+- `omp_message_end` não duplica uso;
+- cache hit rate usa `read / (input + read)` e retorna `null` sem denominador.
 
 ### PR 2 — CLI read-only
 
@@ -433,6 +470,8 @@ O modal atualiza a cada quatro segundos, fecha com `Esc` e não possui controles
 - ativos antes de três terminais;
 - inspect sem payloads brutos;
 - contrato v1 e erros;
+- métricas por tarefa e agregação ponderada do Run;
+- cache write separado e fora do denominador;
 - `py_compile` e `git diff --check`.
 
 ### PR 3 — Herm
@@ -449,6 +488,9 @@ O modal atualiza a cada quatro segundos, fecha com `Esc` e não possui controles
 - snapshot preservado em falha;
 - clique e palette abrem modal;
 - `Esc` fecha;
+- taxa da sessão Hermes usa a sessão ativa de `state.db`;
+- taxa do Run aparece na sidebar e por tarefa no modal;
+- ausência de métricas renderiza `—`;
 - `bun test` focado e relevante;
 - `bunx tsc --noEmit`.
 
