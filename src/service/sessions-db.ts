@@ -285,6 +285,25 @@ export const byId = (id: string): SessionRow | null => {
   return r ? toRow(r) : null
 }
 
+export const cacheRate = (input: number, read: number): number | null => {
+  const total = input + read
+  return total ? read / total : null
+}
+
+/** Cache-token projection for one session, or null when unavailable. */
+export const cache = (id: string) => {
+  const s = byId(id)
+  if (!s) return null
+  const input = s.input_tokens
+  const read = s.cache_read_tokens
+  return {
+    input,
+    read,
+    write: s.cache_write_tokens,
+    rate: cacheRate(input, read),
+  }
+}
+
 /** Newest real TUI/CLI conversation. Target of `-c` and source of the
  *  splash continue-prompt title.
  *

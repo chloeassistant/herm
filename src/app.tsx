@@ -1042,7 +1042,7 @@ const AppInner = ({ launch: launch0, onSwitchProfile }: {
           {sidebarVisible ? (
             <Profiler id="sidebar" onRender={perf.onRender}>
               <Sidebar agentState={agentState} info={info} usage={usage} eikon={eikon} profile={activeProfileName()}
-                       title={caption}
+                       sid={sid} title={caption}
                        cloud={tab === 0 && cloud} pulse={active}
                        onAvatar={onAvatar} onAvatarHold={onAvatarHold} />
             </Profiler>

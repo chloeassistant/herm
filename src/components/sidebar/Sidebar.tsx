@@ -11,6 +11,8 @@ import { ContextGauge } from "./ContextGauge"
 import { useDialog } from "../../ui/dialog"
 import { useKeyboard } from "@opentui/react"
 import { useKeys } from "../../keys"
+import { usePlugins } from "../../plugins/runtime"
+import { cache } from "../../service/sessions-db"
 
 export type HiddenContext = {
   profile?: string
@@ -25,7 +27,7 @@ export type HiddenContext = {
 // Identity wrapper and the Plugins section were removed — they duplicated
 // dedicated tabs and cluttered the most-visible surface.
 
-const WIDTH = 48
+const WIDTH = 60
 const PAD_L = 12
 // Inner content width after border (2) + padding (2).
 const INNER = WIDTH - 4
@@ -136,12 +138,15 @@ export const Sidebar = memo((props: {
   title?: string
   cloud?: boolean
   pulse?: boolean
+  sid?: string
   onAvatar?: () => void
   onAvatarHold?: (s: AvatarState) => void
 }) => {
   const theme = useTheme().theme
   const state = props.agentState ?? "idle"
   const info = props.info
+  const plugins = usePlugins()
+  const cached = props.sid ? cache(props.sid) : null
 
   const [mcpOpen, setMcpOpen] = useState(false)
 
@@ -166,7 +171,7 @@ export const Sidebar = memo((props: {
   })
 
   return (
-    <box width={WIDTH} flexDirection="column">
+    <box width={WIDTH} height="100%" flexDirection="column">
       {/* Avatar (bust) — also the anchor for the thought-cloud tail */}
       <box position="relative" flexDirection="column" height={24} overflow="hidden"
            onMouseDown={props.onAvatar}>
@@ -193,6 +198,9 @@ export const Sidebar = memo((props: {
         <Row label="Profile" value={props.profile ?? "default"}
              strong={!!props.profile && props.profile !== "default"} />
         <Row label="Model" value={info?.model ?? "—"} />
+        <Row label="Cache" value={cached?.rate == null ? "—" : cached.rate.toLocaleString("pt-BR", {
+          style: "percent", maximumFractionDigits: 1,
+        })} />
         {info?.cwd ? <Row label="cwd" value={info.cwd} /> : null}
         {branch ? <Row label="Branch" value={git.rtrunc(branch, INNER - PAD_L - 2)} /> : null}
 
@@ -229,6 +237,8 @@ export const Sidebar = memo((props: {
             </Section>
           )
         })() : null}
+
+        <plugins.Slot name="sidebar_content" mode="append" sid={props.sid ?? ""} />
 
         <box flexGrow={1} />
         <ContextGauge info={info} usage={props.usage} width={INNER} />
