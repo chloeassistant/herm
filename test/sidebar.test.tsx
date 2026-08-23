@@ -6,6 +6,7 @@ import { act, createRef, forwardRef, useImperativeHandle } from "react"
 import { mountNode, until, MockGateway } from "./harness"
 import { Sidebar } from "../src/components/sidebar/Sidebar"
 import { useDialog } from "../src/ui/dialog"
+import type { HermPlugin } from "../src/plugins/types"
 
 const INFO = {
   model: "test-model-v9",
@@ -56,6 +57,30 @@ describe("Sidebar", () => {
     await act(async () => { await t.mouse.pressDown(p.x, p.y) })
     await until(t, () => !t.frame().includes("linear"))
     t.destroy()
+  })
+
+  test("sidebar_content appends after MCP and receives the active session id", async () => {
+    let sid: string | undefined
+    const plugin: HermPlugin = {
+      id: "test.sidebar-content",
+      tui(api) {
+        api.slots.register({
+          slots: { sidebar_content: (_ctx, props) => {
+            sid = props.sid
+            return <text>plugin sidebar content</text>
+          } }
+        })
+      },
+    }
+    const gw = new MockGateway({ "plugins.list": () => ({ plugins: [] }) })
+    await using t = await mountNode(
+      <Sidebar agentState="idle" info={INFO} sid="active-sidebar-session" />,
+      { gw, plugins: [plugin], width: 160, height: 48 },
+    )
+    await until(t, () => t.frame().includes("plugin sidebar content"))
+    const frame = t.frame()
+    expect(sid).toBe("active-sidebar-session")
+    expect(frame.indexOf("MCP")).toBeLessThan(frame.indexOf("plugin sidebar content"))
   })
 
   test("context gauge renders used/max + bar + percent when usage present", async () => {
